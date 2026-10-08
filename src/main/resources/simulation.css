@@ -1,0 +1,89 @@
+.root { -fx-font-family: "System"; -fx-font-size: 14px; -fx-font-weight: normal; -fx-text-fill: #182338; -fx-background-color: #f3f5f8; }
+.label { -fx-font-weight: normal; -fx-text-fill: #182338; }
+.button, .tab-pane .tab-label, .table-view .column-header .label { -fx-font-weight: normal; }
+.eyebrow { -fx-font-size: 11px; -fx-text-fill: #4169d8; }
+.page-title { -fx-font-size: 28px; }
+.subtitle { -fx-font-size: 14px; -fx-text-fill: #69758a; }
+.state-pill { -fx-background-color: #e9efff; -fx-text-fill: #315dc1; -fx-background-radius: 20; -fx-padding: 6 11; -fx-font-size: 11px; }
+.network-tag { -fx-font-size: 11px; -fx-text-fill: #7d8799; }
+.button { -fx-cursor: hand; -fx-padding: 10 16; -fx-background-radius: 6; -fx-font-size: 13px; }
+.button.primary { -fx-background-color: #325fcd; -fx-text-fill: white; }
+.button.primary:hover { -fx-background-color: #254ba8; }
+.button.secondary { -fx-background-color: white; -fx-text-fill: #3e4d66; -fx-border-color: #dce2ec; -fx-border-radius: 6; }
+.button.secondary:hover { -fx-background-color: #eef2fb; }
+.button:focused { -fx-effect: dropshadow(gaussian, #4169d866, 4, 0.5, 0, 0); }
+.button:disabled { -fx-opacity: 0.45; }
+.muted { -fx-text-fill: #68758b; -fx-font-size: 12px; }
+.metric { -fx-background-color: white; -fx-background-radius: 9; -fx-border-color: #e0e5ee; -fx-border-radius: 9; -fx-padding: 16; }
+.metric-title { -fx-font-size: 12px; -fx-text-fill: #6d7a91; }
+.metric-value { -fx-font-size: 30px; }
+.metric-hint { -fx-font-size: 12px; -fx-text-fill: #718099; }
+.section-title { -fx-font-size: 18px; }
+.bank-card { -fx-background-color: white; -fx-padding: 18; -fx-background-radius: 9; -fx-border-color: #e0e5ee; -fx-border-radius: 9; }
+.bank-name { -fx-font-size: 17px; }
+.bank-badge { -fx-padding: 6 8; -fx-background-radius: 5; -fx-font-size: 10px; }
+.bank-atl { -fx-background-color: #e2eeff; -fx-text-fill: #3e68a4; }
+.bank-hbr { -fx-background-color: #e4eff8; -fx-text-fill: #377393; }
+.bank-smt { -fx-background-color: #f9ecdc; -fx-text-fill: #9f7039; }
+.bank-balance { -fx-font-size: 22px; }
+.teller-idle { -fx-padding: 6 9; -fx-background-color: #f0f3f8; -fx-background-radius: 5; -fx-text-fill: #6e7c93; -fx-font-size: 12px; }
+.teller-busy { -fx-padding: 6 9; -fx-background-color: #e8efff; -fx-background-radius: 5; -fx-text-fill: #325fcd; -fx-font-size: 12px; }
+.queue-area { -fx-padding: 8; -fx-background-color: #f8fafd; -fx-border-color: #dce3ef; -fx-border-style: segments(3, 3); -fx-border-radius: 5; -fx-background-radius: 5; }
+.queue-empty { -fx-text-fill: #929cb0; -fx-font-size: 11px; }
+.customer-chip { -fx-padding: 3 6; -fx-background-color: #edf0f8; -fx-background-radius: 4; -fx-text-fill: #566889; -fx-font-size: 10px; }
+.page-content { -fx-padding: 20; }
+.side-card { -fx-background-color: white; -fx-padding: 20; -fx-border-color: #e0e5ee; -fx-border-radius: 9; -fx-background-radius: 9; }
+.field-label { -fx-font-size: 12px; -fx-text-fill: #53647f; }
+.help-text { -fx-font-size: 12px; -fx-text-fill: #68758b; -fx-line-spacing: 3; }
+.form-message { -fx-font-size: 12px; -fx-text-fill: #345fb7; }
+.text-field, .combo-box, .spinner { -fx-background-color: #f8fafd; -fx-border-color: #dfe5ee; -fx-border-radius: 5; -fx-background-radius: 5; -fx-font-size: 14px; }
+.text-field { -fx-padding: 9 10; }
+.text-field:focused, .combo-box:focused { -fx-border-color: #6284d9; }
+.spinner .text-field { -fx-border-width: 0; -fx-background-color: transparent; }
+.spinner .increment-arrow-button, .spinner .decrement-arrow-button { -fx-background-color: #eef1f7; }
+.combo-box .list-cell { -fx-padding: 9 10; }
+.tab-pane .tab-header-area { -fx-padding: 0 0 12 0; }
+.tab-pane .tab-header-background { -fx-background-color: white; }
+.tab-pane .tab { -fx-background-color: white; -fx-padding: 9 13; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; }
+.tab-pane .tab:selected { -fx-background-color: #edf2ff; -fx-border-color: #416bd7; }
+.tab-pane .tab .tab-label { -fx-font-size: 13px; -fx-text-fill: #5e6e88; }
+.tab-pane .tab:selected .tab-label { -fx-text-fill: #315ecc; }
+.tab-pane .tab .focus-indicator { -fx-border-color: transparent; }
+.table-view { -fx-background-color: white; -fx-border-width: 0; -fx-padding: 0; }
+.table-view .column-header-background, .table-view .column-header, .table-view .filler { -fx-background-color: #f3f5f9; }
+.table-view .column-header { -fx-size: 40; -fx-border-color: transparent; }
+.table-view .column-header .label { -fx-alignment: CENTER_LEFT; -fx-padding: 0 10; -fx-font-size: 13px; -fx-text-fill: #5e6e88; }
+.table-row-cell { -fx-background-color: white; -fx-border-color: transparent transparent #eef1f7 transparent; }
+.table-row-cell:odd { -fx-background-color: #fafbfe; }
+.table-cell { -fx-padding: 8 10; -fx-border-color: transparent; -fx-font-size: 14px; -fx-text-fill: #354660; }
+.table-row-cell.serving-row .table-cell { -fx-text-fill: #3766bc; }
+.table-row-cell.rejected-row .table-cell { -fx-text-fill: #b66d37; }
+.table-row-cell:selected { -fx-background-color: #e6edfc; }
+.event-message { -fx-font-size: 13px; -fx-text-fill: #4a648c; }
+.footnote { -fx-font-size: 11px; -fx-text-fill: #748198; }
+.scroll-bar:vertical { -fx-pref-width: 8; -fx-background-color: transparent; }
+.scroll-bar:horizontal { -fx-pref-height: 8; -fx-background-color: transparent; }
+.scroll-bar .thumb { -fx-background-color: #cdd5e4; -fx-background-radius: 8; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; }
+
+/* Studio surfaces and native JavaFX data visualisation. No external theme or icon library. */
+.app { -fx-font-family: "System"; }
+.metric { -fx-border-width: 0; -fx-effect: dropshadow(gaussian, #26344c0b, 10, 0, 0, 3); }
+.bank-card { -fx-border-color: #e0e5ee; }
+.progress-bar { -fx-pref-height: 5; -fx-min-height: 5; }
+.progress-bar > .track { -fx-background-color: #eaf0f9; -fx-background-radius: 10; -fx-border-width: 0; }
+.progress-bar > .bar { -fx-background-color: #557bdf; -fx-background-radius: 10; -fx-background-insets: 0; -fx-padding: 3; }
+.analytics-value { -fx-font-size: 24px; -fx-text-fill: #263e70; }
+.chart { -fx-padding: 0; }
+.chart-content { -fx-padding: 6 0 0 0; }
+.chart-plot-background { -fx-background-color: #fafbff; }
+.chart-vertical-grid-lines { -fx-stroke: transparent; }
+.chart-horizontal-grid-lines { -fx-stroke: #e9eef6; }
+.chart-series-line { -fx-stroke: #557bdf; -fx-stroke-width: 2; }
+.axis { -fx-tick-label-fill: #6e7c93; -fx-tick-label-font-size: 12px; }
+.axis-label { -fx-font-size: 12px; -fx-text-fill: #6e7c93; }
+.comparison-summary { -fx-background-color: #f0f4ff; -fx-background-radius: 6; -fx-padding: 14; -fx-text-fill: #3c5e9e; -fx-font-size: 13px; }
+.scroll-pane.panel-scroll, .scroll-pane.panel-scroll > .viewport { -fx-background-color: white; -fx-padding: 0; }
+#ledgerSearch, #statusFilter { -fx-font-size: 13px; }
+
+.workspace-scroll, .workspace-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
