@@ -572,7 +572,7 @@ public final class SimulationView extends BorderPane {
         HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
         title.setAlignment(Pos.CENTER_LEFT);
         VBox details = detailList(
-                detailRow("Customers / transactions", bank.activeCustomers() + " / " + bank.transactionsProcessed()),
+                detailRow("Activity", bank.activeCustomers() + " customers · " + bank.transactionsProcessed() + " transactions"),
                 detailRow("Total assets", dollars(bank.totalAssets())),
                 detailRow("Equity", dollars(bank.equity())),
                 detailRow("Loans outstanding", dollars(bank.outstandingLoanPrincipal())),
@@ -634,13 +634,16 @@ public final class SimulationView extends BorderPane {
             if (branch.waiting().size() > 6) queue.getChildren().add(label("+" + (branch.waiting().size() - 6), "customer-chip"));
         }
         VBox details = detailList(
-                detailRow("Customers / transactions", branch.activeCustomers() + " / " + branch.transactionsProcessed()),
-                detailRow("Average wait / service", String.format(Locale.US, "%.2f / %.2f min",
-                        branch.averageWait(), branch.averageServiceTime())),
-                detailRow("Cash in / out", dollars(branch.cashInflows()) + " / " + dollars(branch.cashOutflows())),
-                detailRow("Loans issued / outstanding", dollars(branch.loansIssued()) + " / " + dollars(branch.outstandingLoanPrincipal())),
+                detailRow("Activity", branch.activeCustomers() + " active customers · " + branch.transactionsProcessed() + " transactions"),
+                detailRow("Average waiting time", String.format(Locale.US, "%.2f min", branch.averageWait())),
+                detailRow("Average service time", String.format(Locale.US, "%.2f min", branch.averageServiceTime())),
+                detailRow("Cash inflows", dollars(branch.cashInflows())),
+                detailRow("Cash outflows", dollars(branch.cashOutflows())),
+                detailRow("Loans issued", dollars(branch.loansIssued())),
+                detailRow("Principal outstanding", dollars(branch.outstandingLoanPrincipal())),
                 detailRow("Interest income", dollars(branch.interestRevenue())),
-                detailRow("Teller costs / profit or loss", dollars(branch.tellerOperatingExpense()) + " / " + dollars(branch.profitLoss())));
+                detailRow("Teller operating costs", dollars(branch.tellerOperatingExpense())),
+                detailRow("Branch profit / loss", dollars(branch.profitLoss())));
         ProgressBar load = new ProgressBar(branch.utilisation()); load.setMaxWidth(Double.MAX_VALUE);
         Label loadLabel = label(String.format(Locale.US, "Utilisation %.0f%%  ·  Average queue %.2f  ·  Peak %d",
                 branch.utilisation() * 100, branch.averageQueue(), branch.peakQueue()), "muted");
