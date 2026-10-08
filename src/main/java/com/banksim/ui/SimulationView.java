@@ -157,11 +157,11 @@ public final class SimulationView extends BorderPane {
 
     private Node metrics() {
         FlowPane row = new FlowPane(10, 10,
-                metric("SIMULATION TIME", clock, "minutes"),
-                metric("WAITING", waiting, "customers in queues"),
-                metric("SERVED", served, "including rejections"),
-                metric("AVERAGE WAIT", wait, "minutes · service started"),
-                metric("TELLER UTILISATION", utilisation, "time-weighted · all banks"));
+                metric("Simulation time", clock, "minutes"),
+                metric("Waiting", waiting, "customers in queues"),
+                metric("Served", served, "including rejections"),
+                metric("Average wait", wait, "minutes · service started"),
+                metric("Teller utilisation", utilisation, "time-weighted · all banks"));
         return row;
     }
 
@@ -571,14 +571,14 @@ public final class SimulationView extends BorderPane {
         badge.getStyleClass().add("bank-" + bank.id().toLowerCase(Locale.ROOT));
         HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
         title.setAlignment(Pos.CENTER_LEFT);
-        HBox deposits = new HBox(6, label(dollars(bank.customerDeposits()), "bank-balance"), label("customer deposits", "muted"));
-        deposits.setAlignment(Pos.BASELINE_LEFT);
-        Label activity = label(bank.activeCustomers() + " customers  ·  " + bank.transactionsProcessed() + " transactions", "muted");
-        Label finances = label("Assets " + dollars(bank.totalAssets()) + "  ·  Equity " + dollars(bank.equity()), "muted");
-        Label result = label("Loans outstanding " + dollars(bank.outstandingLoanPrincipal())
-                + "  ·  Profit / loss " + dollars(bank.profitLoss()), "muted");
-        for (Label line : new Label[]{activity, finances, result}) line.setWrapText(true);
-        VBox card = new VBox(8, title, deposits, activity, finances, result);
+        VBox details = detailList(
+                detailRow("Customers / transactions", bank.activeCustomers() + " / " + bank.transactionsProcessed()),
+                detailRow("Total assets", dollars(bank.totalAssets())),
+                detailRow("Equity", dollars(bank.equity())),
+                detailRow("Loans outstanding", dollars(bank.outstandingLoanPrincipal())),
+                detailRow("Profit / loss", dollars(bank.profitLoss())));
+        VBox card = new VBox(10, title,
+                label("Customer deposits  " + dollars(bank.customerDeposits()), "bank-balance"), details);
         card.getStyleClass().add("bank-card");
         card.setMinWidth(220);
         card.setPrefWidth(300);
@@ -591,20 +591,20 @@ public final class SimulationView extends BorderPane {
         badge.getStyleClass().add("bank-" + bank.id().toLowerCase(Locale.ROOT));
         HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
         title.setAlignment(Pos.CENTER_LEFT);
-        Label deposits = label("Customer deposits  " + dollars(bank.customerDeposits()), "bank-balance");
-        Label liquidity = label("Cash reserves  " + dollars(bank.cashReserves()) + "  ·  Funding shortfall  "
-                + dollars(bank.fundingShortfall()), "muted");
-        Label loans = label("Loans issued  " + dollars(bank.loansIssued()) + "  ·  Principal outstanding  "
-                + dollars(bank.outstandingLoanPrincipal()) + "  ·  Interest receivable  "
-                + dollars(bank.accruedInterestReceivable()), "muted");
-        Label assets = label("Total assets  " + dollars(bank.totalAssets()), "muted");
-        Label liabilities = label("Total liabilities  " + dollars(bank.totalLiabilities()), "muted");
-        Label equity = label("Equity  " + dollars(bank.equity()), "muted");
-        Label earnings = label("Interest revenue  " + dollars(bank.interestRevenue()) + "  ·  Teller costs  "
-                + dollars(bank.tellerOperatingExpense()), "muted");
-        Label result = label("Profit / loss  " + dollars(bank.profitLoss()), "muted");
-        for (Label line : new Label[]{liquidity, loans, assets, liabilities, equity, earnings, result}) line.setWrapText(true);
-        VBox card = new VBox(8, title, deposits, liquidity, loans, assets, liabilities, equity, earnings, result);
+        VBox details = detailList(
+                detailRow("Cash reserves", dollars(bank.cashReserves())),
+                detailRow("Funding shortfall", dollars(bank.fundingShortfall())),
+                detailRow("Loans issued", dollars(bank.loansIssued())),
+                detailRow("Principal outstanding", dollars(bank.outstandingLoanPrincipal())),
+                detailRow("Interest receivable", dollars(bank.accruedInterestReceivable())),
+                detailRow("Total assets", dollars(bank.totalAssets())),
+                detailRow("Total liabilities", dollars(bank.totalLiabilities())),
+                detailRow("Equity", dollars(bank.equity())),
+                detailRow("Interest revenue", dollars(bank.interestRevenue())),
+                detailRow("Teller costs", dollars(bank.tellerOperatingExpense())),
+                detailRow("Profit / loss", dollars(bank.profitLoss())));
+        VBox card = new VBox(10, title,
+                label("Customer deposits  " + dollars(bank.customerDeposits()), "bank-balance"), details);
         card.getStyleClass().add("bank-card");
         card.setMinWidth(260);
         card.setPrefWidth(340);
@@ -624,7 +624,7 @@ public final class SimulationView extends BorderPane {
             Label teller = label("T" + (i + 1) + "  ·  " + (id < 0 ? "Idle" : customerLabel(id)), id < 0 ? "teller-idle" : "teller-busy");
             tellerRow.getChildren().add(teller);
         }
-        HBox queueTitle = new HBox(label("CUSTOMER QUEUE", "metric-title"), grow(), label(branch.waitingCount() + " waiting", "muted"));
+        HBox queueTitle = new HBox(label("Customer queue", "metric-title"), grow(), label(branch.waitingCount() + " waiting", "muted"));
         FlowPane queue = new FlowPane(5, 5);
         queue.getStyleClass().add("queue-area");
         queue.setPrefHeight(32);
@@ -633,21 +633,18 @@ public final class SimulationView extends BorderPane {
             branch.waiting().stream().limit(6).forEach(id -> queue.getChildren().add(label(customerLabel(id), "customer-chip")));
             if (branch.waiting().size() > 6) queue.getChildren().add(label("+" + (branch.waiting().size() - 6), "customer-chip"));
         }
-        Label activity = label(branch.activeCustomers() + " active customers  ·  "
-                + branch.transactionsProcessed() + " transactions processed", "muted");
-        Label timing = label(String.format(Locale.US, "%.2f min avg wait  ·  %.2f min avg service",
-                branch.averageWait(), branch.averageServiceTime()), "muted");
-        Label flows = label("Cash in " + dollars(branch.cashInflows()) + "  ·  Cash out "
-                + dollars(branch.cashOutflows()), "muted");
-        Label lending = label("Loans issued " + dollars(branch.loansIssued()) + "  ·  outstanding " + dollars(branch.outstandingLoanPrincipal())
-                + "  ·  Interest income " + dollars(branch.interestRevenue()), "muted");
-        Label result = label("Teller costs " + dollars(branch.tellerOperatingExpense())
-                + "  ·  Branch profit / loss " + dollars(branch.profitLoss()), "muted");
+        VBox details = detailList(
+                detailRow("Customers / transactions", branch.activeCustomers() + " / " + branch.transactionsProcessed()),
+                detailRow("Average wait / service", String.format(Locale.US, "%.2f / %.2f min",
+                        branch.averageWait(), branch.averageServiceTime())),
+                detailRow("Cash in / out", dollars(branch.cashInflows()) + " / " + dollars(branch.cashOutflows())),
+                detailRow("Loans issued / outstanding", dollars(branch.loansIssued()) + " / " + dollars(branch.outstandingLoanPrincipal())),
+                detailRow("Interest income", dollars(branch.interestRevenue())),
+                detailRow("Teller costs / profit or loss", dollars(branch.tellerOperatingExpense()) + " / " + dollars(branch.profitLoss())));
         ProgressBar load = new ProgressBar(branch.utilisation()); load.setMaxWidth(Double.MAX_VALUE);
-        Label loadLabel = label(String.format(Locale.US, "%.0f%% utilisation  ·  %.2f avg queue  ·  %d peak",
+        Label loadLabel = label(String.format(Locale.US, "Utilisation %.0f%%  ·  Average queue %.2f  ·  Peak %d",
                 branch.utilisation() * 100, branch.averageQueue(), branch.peakQueue()), "muted");
-        VBox card = new VBox(7, title, branchName, activity, timing, flows, lending, result,
-                tellerRow, queueTitle, queue, load, loadLabel);
+        VBox card = new VBox(9, title, branchName, details, tellerRow, queueTitle, queue, load, loadLabel);
         card.getStyleClass().add("bank-card");
         card.setMinWidth(220);
         card.setPrefWidth(300);
@@ -667,7 +664,7 @@ public final class SimulationView extends BorderPane {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(label("No matching records in this run.", "muted"));
         table.setMinHeight(90);
-        table.setFixedCellSize(42);
+        table.setFixedCellSize(44);
         return table;
     }
     private static <T> void column(TableView<T> table, String title, Function<T, String> value, double width) {
@@ -687,6 +684,27 @@ public final class SimulationView extends BorderPane {
     }
     private static Label label(String text, String style) {
         Label label = new Label(text); label.getStyleClass().add(style); return label;
+    }
+    private static VBox detailList(Node... rows) {
+        VBox list = new VBox(0, rows);
+        list.getStyleClass().add("detail-list");
+        return list;
+    }
+    private static HBox detailRow(String title, String value) {
+        Label name = label(title, "detail-label");
+        name.setWrapText(true);
+        name.setMinWidth(0);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        Label amount = label(value, "detail-value");
+        amount.setAlignment(Pos.CENTER_RIGHT);
+        amount.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
+        amount.setWrapText(true);
+        amount.setMaxWidth(185);
+        amount.setMinWidth(0);
+        HBox row = new HBox(10, name, amount);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("detail-row");
+        return row;
     }
     private static Button button(String text, String id, String style) {
         Button button = new Button(text); button.setId(id); button.getStyleClass().add(style); return button;

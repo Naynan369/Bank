@@ -1,5 +1,5 @@
-.root { -fx-font-family: "System"; -fx-font-size: 14px; -fx-font-weight: normal; -fx-text-fill: #182338; -fx-background-color: #f3f5f8; }
-.label { -fx-font-weight: normal; -fx-text-fill: #182338; }
+.root { -fx-font-family: "System"; -fx-font-size: 14px; -fx-font-weight: normal; -fx-text-fill: #182338; -fx-background-color: #f4f6fa; }
+.label { -fx-font-weight: normal; -fx-text-fill: #182338; -fx-line-spacing: 2px; }
 .button, .tab-pane .tab-label, .table-view .column-header .label { -fx-font-weight: normal; }
 .eyebrow { -fx-font-size: 11px; -fx-text-fill: #4169d8; }
 .page-title { -fx-font-size: 28px; }
@@ -13,14 +13,14 @@
 .button.secondary:hover { -fx-background-color: #eef2fb; }
 .button:focused { -fx-effect: dropshadow(gaussian, #4169d866, 4, 0.5, 0, 0); }
 .button:disabled { -fx-opacity: 0.45; }
-.muted { -fx-text-fill: #68758b; -fx-font-size: 12px; }
+.muted { -fx-text-fill: #59677e; -fx-font-size: 13px; }
 .metric { -fx-background-color: white; -fx-background-radius: 9; -fx-border-color: #e0e5ee; -fx-border-radius: 9; -fx-padding: 16; }
 .metric-title { -fx-font-size: 12px; -fx-text-fill: #6d7a91; }
 .metric-value { -fx-font-size: 30px; }
 .metric-hint { -fx-font-size: 12px; -fx-text-fill: #718099; }
 .section-title { -fx-font-size: 18px; }
-.bank-card { -fx-background-color: white; -fx-padding: 18; -fx-background-radius: 9; -fx-border-color: #e0e5ee; -fx-border-radius: 9; }
-.bank-name { -fx-font-size: 17px; }
+.bank-card { -fx-background-color: white; -fx-padding: 18; -fx-background-radius: 10; -fx-border-color: #e0e5ee; -fx-border-radius: 10; }
+.bank-name { -fx-font-size: 17px; -fx-text-fill: #26354b; }
 .bank-badge { -fx-padding: 6 8; -fx-background-radius: 5; -fx-font-size: 10px; }
 .bank-atl { -fx-background-color: #e2eeff; -fx-text-fill: #3e68a4; }
 .bank-hbr { -fx-background-color: #e4eff8; -fx-text-fill: #377393; }
@@ -31,14 +31,14 @@
 .queue-area { -fx-padding: 8; -fx-background-color: #f8fafd; -fx-border-color: #dce3ef; -fx-border-style: segments(3, 3); -fx-border-radius: 5; -fx-background-radius: 5; }
 .queue-empty { -fx-text-fill: #929cb0; -fx-font-size: 11px; }
 .customer-chip { -fx-padding: 3 6; -fx-background-color: #edf0f8; -fx-background-radius: 4; -fx-text-fill: #566889; -fx-font-size: 10px; }
-.page-content { -fx-padding: 20; }
+.page-content { -fx-padding: 22; }
 .side-card { -fx-background-color: white; -fx-padding: 20; -fx-border-color: #e0e5ee; -fx-border-radius: 9; -fx-background-radius: 9; }
-.field-label { -fx-font-size: 12px; -fx-text-fill: #53647f; }
-.help-text { -fx-font-size: 12px; -fx-text-fill: #68758b; -fx-line-spacing: 3; }
-.form-message { -fx-font-size: 12px; -fx-text-fill: #345fb7; }
+.field-label { -fx-font-size: 13px; -fx-text-fill: #46566f; }
+.help-text { -fx-font-size: 13px; -fx-text-fill: #59677e; -fx-line-spacing: 3; }
+.form-message { -fx-font-size: 13px; -fx-text-fill: #345fb7; }
 .text-field, .combo-box, .spinner { -fx-background-color: #f8fafd; -fx-border-color: #dfe5ee; -fx-border-radius: 5; -fx-background-radius: 5; -fx-font-size: 14px; }
 .text-field { -fx-padding: 9 10; }
-.text-field:focused, .combo-box:focused { -fx-border-color: #6284d9; }
+.text-field:focused, .combo-box:focused, .spinner:focused { -fx-border-color: #5578c8; -fx-border-width: 1.5; }
 .spinner .text-field { -fx-border-width: 0; -fx-background-color: transparent; }
 .spinner .increment-arrow-button, .spinner .decrement-arrow-button { -fx-background-color: #eef1f7; }
 .combo-box .list-cell { -fx-padding: 9 10; }
@@ -51,18 +51,18 @@
 .tab-pane .tab .focus-indicator { -fx-border-color: transparent; }
 .table-view { -fx-background-color: white; -fx-border-width: 0; -fx-padding: 0; }
 .table-view .column-header-background, .table-view .column-header, .table-view .filler { -fx-background-color: #f3f5f9; }
-.table-view .column-header { -fx-size: 40; -fx-border-color: transparent; }
-.table-view .column-header .label { -fx-alignment: CENTER_LEFT; -fx-padding: 0 10; -fx-font-size: 13px; -fx-text-fill: #5e6e88; }
+.table-view .column-header { -fx-size: 44; -fx-border-color: transparent; }
+.table-view .column-header .label { -fx-alignment: CENTER_LEFT; -fx-padding: 0 12; -fx-font-size: 13px; -fx-text-fill: #4e5d74; }
 .table-row-cell { -fx-background-color: white; -fx-border-color: transparent transparent #eef1f7 transparent; }
 .table-row-cell:odd { -fx-background-color: #fafbfe; }
-.table-cell { -fx-padding: 8 10; -fx-border-color: transparent; -fx-font-size: 14px; -fx-text-fill: #354660; }
+.table-cell { -fx-padding: 9 12; -fx-border-color: transparent; -fx-font-size: 14px; -fx-text-fill: #34445d; -fx-alignment: CENTER_LEFT; }
 .table-row-cell.serving-row .table-cell { -fx-text-fill: #3766bc; }
 .table-row-cell.rejected-row .table-cell { -fx-text-fill: #b66d37; }
 .table-row-cell:selected { -fx-background-color: #e6edfc; }
 .event-message { -fx-font-size: 13px; -fx-text-fill: #4a648c; }
-.footnote { -fx-font-size: 11px; -fx-text-fill: #748198; }
-.scroll-bar:vertical { -fx-pref-width: 8; -fx-background-color: transparent; }
-.scroll-bar:horizontal { -fx-pref-height: 8; -fx-background-color: transparent; }
+.footnote { -fx-font-size: 12px; -fx-text-fill: #5f6e85; }
+.scroll-bar:vertical { -fx-pref-width: 10; -fx-background-color: transparent; }
+.scroll-bar:horizontal { -fx-pref-height: 10; -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: #cdd5e4; -fx-background-radius: 8; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; }
 
@@ -87,3 +87,14 @@
 #ledgerSearch, #statusFilter { -fx-font-size: 13px; }
 
 .workspace-scroll, .workspace-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+
+/* Keep dense bank and branch summaries easy to scan without relying on bold text. */
+.detail-list { -fx-spacing: 0; }
+.detail-row { -fx-padding: 6 0; -fx-border-color: transparent transparent #edf0f5 transparent; }
+.detail-label { -fx-font-size: 13px; -fx-text-fill: #59677e; }
+.detail-value { -fx-font-size: 13px; -fx-text-fill: #283a54; }
+.table-row-cell { -fx-cell-size: 44px; }
+.table-row-cell:filled:hover { -fx-background-color: #f1f5fc; }
+.text-field, .combo-box, .spinner { -fx-border-radius: 7; -fx-background-radius: 7; }
+.button { -fx-background-radius: 7; }
+.side-card { -fx-background-radius: 10; -fx-border-radius: 10; }
