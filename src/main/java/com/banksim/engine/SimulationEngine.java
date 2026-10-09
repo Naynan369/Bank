@@ -311,7 +311,7 @@ public final class SimulationEngine {
         Branch branch = branches.get(event.branchId());
         if (event.kind() == SimulationEvent.Kind.ARRIVAL) {
             arrived++;
-            branch.registerCustomer(ledger.account(c.sourceId).owner());
+            branch.registerCustomer(c.id);
             branch.enqueue(c.id, c.priority);
             c.status = Status.QUEUED;
             c.result = "Waiting for a teller";

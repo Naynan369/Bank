@@ -144,7 +144,7 @@ public final class ReportExporter {
 
     private static String banks(SimulationEngine engine) {
         StringBuilder csv = new StringBuilder(row("Level", "Bank", "Branch", "Customer deposits",
-                "Active customers", "Transactions processed", "Average wait minutes", "Average service minutes",
+                "Customers currently in system", "Transactions processed", "Average wait minutes", "Average service minutes",
                 "Cash inflows", "Cash outflows", "Utilisation", "Average queue", "Peak queue",
                 "Cash reserves", "Funding shortfall", "Loans issued", "Outstanding loan principal",
                 "Accrued interest receivable", "Total assets", "Total liabilities", "Equity",

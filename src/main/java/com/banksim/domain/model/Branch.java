@@ -21,7 +21,7 @@ public final class Branch {
     private final QueuePolicy policy;
     private final PriorityQueue<QueuePolicy.Ticket> waiting;
     private final long[] tellers;
-    private final Set<String> activeCustomers = new HashSet<>();
+    private final Set<Long> activeCustomers = new HashSet<>();
     private long sequence;
     private double busyArea, queueArea, totalWait, totalServiceTime;
     private int peakQueue;
@@ -50,8 +50,9 @@ public final class Branch {
     public String bankId() { return bankId; }
     public String name() { return name; }
 
-    public void registerCustomer(String customerKey) {
-        activeCustomers.add(Objects.requireNonNull(customerKey));
+    public void registerCustomer(long customerId) {
+        if (customerId <= 0 || !activeCustomers.add(customerId))
+            throw new IllegalArgumentException("Customer must be registered once with a positive ID.");
     }
 
     public void recordStartedService(double waitMinutes) {
@@ -113,6 +114,8 @@ public final class Branch {
     public void completeService(int teller, long customer) {
         if (tellers[teller] != customer)
             throw new IllegalStateException("Service completion does not match its teller.");
+        if (!activeCustomers.remove(customer))
+            throw new IllegalStateException("Completed customer is not active at this branch.");
         tellers[teller] = -1;
     }
 
@@ -125,7 +128,7 @@ public final class Branch {
     public int waitingCount() { return waiting.size(); }
     public int tellerCount() { return tellers.length; }
     public int activeCustomerCount() { return activeCustomers.size(); }
-    public Set<String> activeCustomers() { return Set.copyOf(activeCustomers); }
+    public Set<Long> activeCustomers() { return Set.copyOf(activeCustomers); }
     public int startedServices() { return startedServices; }
     public int transactionsProcessed() { return transactionsProcessed; }
     public double totalWait() { return totalWait; }

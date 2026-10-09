@@ -572,7 +572,7 @@ public final class SimulationView extends BorderPane {
         HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
         title.setAlignment(Pos.CENTER_LEFT);
         VBox details = detailList(
-                detailRow("Activity", bank.activeCustomers() + " customers · " + bank.transactionsProcessed() + " transactions"),
+                detailRow("Customers in system", bank.activeCustomers() + " · " + bank.transactionsProcessed() + " transactions processed"),
                 detailRow("Total assets", dollars(bank.totalAssets())),
                 detailRow("Equity", dollars(bank.equity())),
                 detailRow("Loans outstanding", dollars(bank.outstandingLoanPrincipal())),
@@ -634,7 +634,7 @@ public final class SimulationView extends BorderPane {
             if (branch.waiting().size() > 6) queue.getChildren().add(label("+" + (branch.waiting().size() - 6), "customer-chip"));
         }
         VBox details = detailList(
-                detailRow("Activity", branch.activeCustomers() + " active customers · " + branch.transactionsProcessed() + " transactions"),
+                detailRow("Customers in system", branch.activeCustomers() + " · " + branch.transactionsProcessed() + " transactions processed"),
                 detailRow("Average waiting time", String.format(Locale.US, "%.2f min", branch.averageWait())),
                 detailRow("Average service time", String.format(Locale.US, "%.2f min", branch.averageServiceTime())),
                 detailRow("Cash inflows", dollars(branch.cashInflows())),

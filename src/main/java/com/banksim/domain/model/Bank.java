@@ -53,7 +53,7 @@ public final class Bank {
     public BigDecimal fundingShortfall() { return cashReserve.negate().max(Money.ZERO); }
 
     public int activeCustomerCount() {
-        Set<String> customers = new HashSet<>();
+        Set<Long> customers = new HashSet<>();
         branches.forEach(branch -> customers.addAll(branch.activeCustomers()));
         return customers.size();
     }
