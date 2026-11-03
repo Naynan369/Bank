@@ -38,15 +38,24 @@ public final class ReportExporter {
         var config = engine.config();
         var banks = engine.banks();
         return row("Metric", "Value")
-                + row("Status", engine.hasEvents() ? "Partial run" : "Finished")
+                + row("Status", !engine.generated() && engine.customers().isEmpty() ? "Ready"
+                        : engine.hasEvents() ? "Partial run" : "Finished")
                 + row("Seed", config.seed())
                 + row("Queue policy", config.queueMode())
-                + row("Banks", engine.banks().size())
+                + row("Banks", banks.size())
+                + row("Accounts per bank", config.accountsPerBank())
+                + row("Total accounts", engine.accounts().size())
                 + row("Branches per bank", config.branchesPerBank())
                 + row("Total branches", engine.branches().size())
                 + row("Tellers per branch", config.tellersPerBank())
                 + row("Generated customers", config.customers())
-                + row("Generated loan request share %", SimulationEngine.GENERATED_LOAN_SHARE_PERCENT)
+                + row("Configured deposit probability %", config.operationMix().deposits())
+                + row("Configured withdrawal probability %", config.operationMix().withdrawals())
+                + row("Configured transfer probability %", config.operationMix().transfers())
+                + row("Configured loan request probability %", config.operationMix().loans())
+                + row("Generated loan requests", engine.generatedLoanRequests())
+                + row("Observed loan request share %", config.customers() == 0 ? 0
+                        : engine.generatedLoanRequests() * 100.0 / config.customers())
                 + row("Generated loan minimum", SimulationEngine.GENERATED_LOAN_MIN_AMOUNT)
                 + row("Generated loan maximum", SimulationEngine.GENERATED_LOAN_MAX_AMOUNT)
                 + row("Generated loan amount step", SimulationEngine.GENERATED_LOAN_AMOUNT_STEP)
@@ -172,6 +181,7 @@ public final class ReportExporter {
                 + "All times are simulated minutes. All amounts are simulated USD.\n"
                 + "Loan interest is simple interest on principal, accrued at the configured annual rate.\n"
                 + "Revenue consists of loan interest; no transaction fees are charged.\n"
+                + "Profit or loss describes only the simulated period; short runs accrue little annual interest.\n"
                 + "Loan repayments settle accrued interest first, then principal. Teller costs accrue per staffed teller-hour.\n"
                 + "Bank assets include cash reserves, outstanding loan principal and accrued interest receivable.\n"
                 + "Liabilities include customer deposits, accrued teller costs and any reserve funding shortfall.\n"

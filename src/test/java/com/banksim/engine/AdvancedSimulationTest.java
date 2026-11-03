@@ -10,7 +10,8 @@ import static com.banksim.engine.SimulationEngine.*;
 
 class AdvancedSimulationTest {
     private SimulationEngine run(QueueMode mode) {
-        return new SimulationEngine(new Config(1, 2, 5, 0, 42, new BigDecimal("1000"), mode));
+        return new SimulationEngine(Config.defaults().toBuilder()
+                .meanInterarrival(2).meanService(5).customers(0).queueMode(mode).build());
     }
     private void schedule(SimulationEngine e, double arrival, double service, CustomerPriority priority) {
         e.schedule(Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, arrival, service, priority);
@@ -41,7 +42,7 @@ class AdvancedSimulationTest {
         assertEquals(10, e.metrics().averageTimeInSystem(), 1e-9);
         assertEquals(15, e.metrics().throughputPerHour(), 1e-9);
         assertEquals(2, e.metrics().peakQueue()); assertEquals(2, e.banks().getFirst().peakQueue());
-        assertEquals(1, e.banks().getFirst().utilisation(), 1e-9);
+        assertEquals(0.5, e.banks().getFirst().utilisation(), 1e-9);
         assertEquals(1.5, e.banks().getFirst().averageQueue(), 1e-9);
         assertEquals(7, e.history().size());
     }
@@ -51,6 +52,20 @@ class AdvancedSimulationTest {
         a.scheduleRandomService(Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, 0);
         b.scheduleRandomService(Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, 0);
         assertEquals(a.customers(), b.customers());
+    }
+    @Test void invalidBranchDoesNotConsumeSeedOrCustomerId() {
+        var a = run(QueueMode.FIFO); var b = run(QueueMode.FIFO);
+        assertThrows(IllegalArgumentException.class, () -> a.scheduleRandomService(
+                Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, 0,
+                CustomerPriority.STANDARD, "HBR-B1"));
+        assertTrue(a.customers().isEmpty());
+        assertTrue(a.events().isEmpty());
+        long aId = a.scheduleRandomService(Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, 0,
+                CustomerPriority.STANDARD, "ATL-B1");
+        long bId = b.scheduleRandomService(Operation.DEPOSIT, "ATL-01", null, BigDecimal.ONE, 0,
+                CustomerPriority.STANDARD, "ATL-B1");
+        assertEquals(bId, aId);
+        assertEquals(b.customers(), a.customers());
     }
     @Test void duplicateGenerationIsRejectedAndSnapshotsAreReadOnly() {
         var e = new SimulationEngine(Config.defaults()); e.generateCustomers();
@@ -63,7 +78,9 @@ class AdvancedSimulationTest {
         assertThrows(UnsupportedOperationException.class, () -> e.audit().clear());
     }
     @Test void largestAcceptedMeansStillGenerateFiniteRuns() {
-        var e = new SimulationEngine(new Config(4, 1_000_000, 1_000_000, 500, 42, BigDecimal.ZERO, QueueMode.PRIORITY));
+        var e = new SimulationEngine(Config.defaults().toBuilder()
+                .tellersPerBank(4).meanInterarrival(1_000_000).meanService(1_000_000)
+                .customers(500).openingBalance(BigDecimal.ZERO).queueMode(QueueMode.PRIORITY).build());
         e.generateCustomers(); e.runToCompletion();
         assertEquals(500, e.metrics().served());
         assertTrue(Double.isFinite(e.time()));
@@ -71,8 +88,10 @@ class AdvancedSimulationTest {
         assertTrue(e.metrics().utilisation() >= 0 && e.metrics().utilisation() <= 1);
     }
     @Test void staffingChangesPreserveEveryGeneratedRequestAndServiceDuration() {
-        var a = new SimulationEngine(new Config(1, 1.8, 8, 120, 42, BigDecimal.ZERO, QueueMode.FIFO));
-        var b = new SimulationEngine(new Config(4, 1.8, 8, 120, 42, BigDecimal.ZERO, QueueMode.PRIORITY));
+        var baseline = Config.defaults().toBuilder().customers(120).openingBalance(BigDecimal.ZERO).build();
+        var a = new SimulationEngine(baseline);
+        var b = new SimulationEngine(baseline.toBuilder()
+                .tellersPerBank(4).queueMode(QueueMode.PRIORITY).build());
         a.generateCustomers(); b.generateCustomers();
         assertEquals(a.customers(), b.customers());
         assertEquals(24, a.customers().stream().filter(c -> c.priority() == CustomerPriority.PRIORITY).count());

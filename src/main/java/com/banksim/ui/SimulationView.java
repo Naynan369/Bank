@@ -3,11 +3,8 @@ package com.banksim.ui;
 import com.banksim.domain.model.Account;
 import com.banksim.domain.model.CustomerPriority;
 import com.banksim.domain.model.LoanLedger;
-import com.banksim.domain.strategy.QueueMode;
 import com.banksim.engine.SimulationEngine;
 import com.banksim.engine.SimulationEngine.AuditEntry;
-import com.banksim.engine.SimulationEngine.BankView;
-import com.banksim.engine.SimulationEngine.BranchView;
 import com.banksim.engine.SimulationEngine.Config;
 import com.banksim.engine.SimulationEngine.CustomerView;
 import com.banksim.engine.SimulationEngine.Metrics;
@@ -60,15 +57,7 @@ public final class SimulationView extends BorderPane {
     private final Button run = button("▶  Run", "runButton", "primary");
     private final Button step = button("Next event →", "stepButton", "secondary");
     private final ComboBox<Double> speed = new ComboBox<>(FXCollections.observableArrayList(0.5, 1.0, 2.0, 4.0));
-    private final Spinner<Integer> tellers = new Spinner<>(1, 4, 1);
-    private final Spinner<Integer> branchCount = new Spinner<>(1, 4, 2);
-    private final TextField arrivalMean = field("1.8", "arrivalMean");
-    private final TextField serviceMean = field("8.0", "serviceMean");
-    private final Spinner<Integer> population = new Spinner<>(0, 500, 36, 1);
-    private final TextField seed = field("42", "seed");
-    private final TextField openingBalance = field("1000.00", "openingBalance");
-    private final TextField loanRate = field("5.0", "loanRate");
-    private final TextField tellerCost = field("25.00", "tellerCost");
+    private final ScenarioForm scenarioForm = new ScenarioForm(this::newScenario);
     private final ComboBox<Operation> operation = new ComboBox<>(FXCollections.observableArrayList(Operation.values()));
     private final ComboBox<Account> source = new ComboBox<>();
     private final ComboBox<Account> destination = new ComboBox<>();
@@ -81,7 +70,6 @@ public final class SimulationView extends BorderPane {
     private final TableView<LoanLedger.LoanView> loanTable = table("loanTable");
     private final TableView<SimulationEvent> eventTable = table("eventTable");
 
-    private final ComboBox<QueueMode> queueMode = new ComboBox<>(FXCollections.observableArrayList(QueueMode.values()));
     private final ComboBox<CustomerPriority> customerPriority = new ComboBox<>(FXCollections.observableArrayList(CustomerPriority.values()));
     private final TableView<AuditEntry> auditTable = table("auditTable");
     private final TextField search = field("", "ledgerSearch");
@@ -137,8 +125,9 @@ public final class SimulationView extends BorderPane {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Button save = button("Save scenario", "saveScenarioButton", "secondary");
         Button load = button("Load scenario", "loadScenarioButton", "secondary");
-        Button export = button("Export report", "exportReportButton", "primary");
-        save.setOnAction(e -> saveScenario()); load.setOnAction(e -> loadScenario()); export.setOnAction(e -> exportReport());
+        Button export = button("Export CSVs", "exportReportButton", "primary");
+        save.setOnAction(e -> saveScenario()); load.setOnAction(e -> loadScenario());
+        export.setOnAction(e -> exportReport());
         HBox fileActions = new HBox(8, save, load, export);
         fileActions.setAlignment(Pos.CENTER_RIGHT);
         VBox tools = new VBox(12, fileActions, context); tools.setAlignment(Pos.CENTER_RIGHT);
@@ -242,7 +231,7 @@ public final class SimulationView extends BorderPane {
         column(auditTable, "Result", a -> a.receipt().message(), 200);
         responsiveColumns(customerTable, 840);
         responsiveColumns(auditTable, 1120);
-        Label auditNote = label("One entry per completed service attempt. Full balances and loan repayment splits are available in Export report.", "muted");
+        Label auditNote = label("One entry per completed service attempt. Full balances and loan repayment splits are available in Export CSVs.", "muted");
         auditNote.setWrapText(true);
         VBox audit = tablePage(auditTable, auditNote);
 
@@ -283,7 +272,7 @@ public final class SimulationView extends BorderPane {
     private VBox bankFinances() {
         HBox heading = new HBox(label("Bank finances", "section-title"), grow());
         heading.setAlignment(Pos.CENTER_LEFT);
-        Label note = label("Balance sheets aggregate reserves, loans, accrued interest, customer deposits and teller costs. Profit/loss is accrued interest revenue minus teller operating costs.", "muted");
+        Label note = label("Balance sheets aggregate reserves, loans, accrued interest, customer deposits and teller costs. Profit/loss covers only simulated minutes: annual loan interest may be tiny in a short run, and other income and costs are outside this model.", "muted");
         note.setWrapText(true);
         VBox page = new VBox(18, heading, bankFinanceCards, note);
         page.getStyleClass().add("page-content");
@@ -320,38 +309,11 @@ public final class SimulationView extends BorderPane {
 
     private TabPane sidebar() {
         TabPane tabs = new TabPane(
-                new Tab("Scenario", scrollPanel(scenarioPanel())),
+                new Tab("Scenario", scrollPanel(scenarioForm)),
                 new Tab("Add customer", scrollPanel(manualCustomerPanel())));
         tabs.setId("controlTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         return tabs;
-    }
-
-    private VBox scenarioPanel() {
-        queueMode.setId("queueMode"); queueMode.setValue(QueueMode.FIFO); queueMode.setMaxWidth(Double.MAX_VALUE);
-        tellers.setId("tellers");
-        branchCount.setId("branchCount");
-        population.setId("population");
-        tellers.setMaxWidth(Double.MAX_VALUE);
-        branchCount.setMaxWidth(Double.MAX_VALUE);
-        population.setMaxWidth(Double.MAX_VALUE);
-        Button rebuild = button("Apply & start fresh", "newScenarioButton", "primary");
-        rebuild.setMaxWidth(Double.MAX_VALUE);
-        rebuild.setOnAction(e -> newScenario());
-        Label explanation = label(String.format(Locale.ROOT,
-                "Seed repeats the workload. %d%% request loans; other visits split evenly across deposits, withdrawals and transfers. FIFO ignores priority.",
-                SimulationEngine.GENERATED_LOAN_SHARE_PERCENT), "help-text");
-        explanation.setWrapText(true);
-        VBox scenario = new VBox(16, label("Scenario settings", "section-title"),
-                labelled("Queue policy", queueMode), labelled("Branches per bank", branchCount),
-                labelled("Tellers per branch", tellers),
-                labelled("Customers to generate", population),
-                paired("Mean arrival gap · min", arrivalMean, "Mean service · min", serviceMean),
-                paired("Random seed", seed, "Opening $ / account", openingBalance),
-                paired("Annual loan rate · %", loanRate, "Teller cost · $ / hour", tellerCost),
-                explanation, rebuild);
-        scenario.getStyleClass().add("side-card");
-        return scenario;
     }
 
     private VBox manualCustomerPanel() {
@@ -381,27 +343,14 @@ public final class SimulationView extends BorderPane {
 
     private void newScenario() {
         try {
-            Config config = new Config(tellers.getValue(), Double.parseDouble(arrivalMean.getText()),
-                    Double.parseDouble(serviceMean.getText()), population.getValue(), Long.parseLong(seed.getText()),
-                    new BigDecimal(openingBalance.getText()), queueMode.getValue(), branchCount.getValue(),
-                    new BigDecimal(loanRate.getText()).movePointLeft(2), new BigDecimal(tellerCost.getText()));
-            installEngine(config);
+            installEngine(scenarioForm.readConfig());
             formMessage.setText("Scenario ready. Press Run or Next event.");
         } catch (IllegalArgumentException ex) { showError(ex); }
     }
 
     private void resetCurrent() {
         Config c = engine.config();
-        tellers.getValueFactory().setValue(c.tellersPerBank());
-        branchCount.getValueFactory().setValue(c.branchesPerBank());
-        population.getValueFactory().setValue(c.customers());
-        arrivalMean.setText(Double.toString(c.meanInterarrival()));
-        serviceMean.setText(Double.toString(c.meanService()));
-        seed.setText(Long.toString(c.seed()));
-        openingBalance.setText(c.openingBalance().toPlainString());
-        loanRate.setText(c.annualLoanInterestRate().movePointRight(2).stripTrailingZeros().toPlainString());
-        tellerCost.setText(c.tellerCostPerHour().toPlainString());
-        queueMode.setValue(c.queueMode());
+        scenarioForm.show(c);
         installEngine(c);
         formMessage.setText("Reset to the seeded scenario; added customers cleared.");
     }
@@ -497,13 +446,14 @@ public final class SimulationView extends BorderPane {
         finish.setDisable(!engine.hasEvents());
         progress.setProgress(engine.customers().isEmpty() ? 0 : m.served() / (double) engine.customers().size());
         progressLabel.setText(m.served() + " / " + engine.customers().size() + " served");
+        var banks = engine.banks();
         context.setText("SEED " + engine.config().seed() + "  /  " + engine.config().queueMode().name()
-                + "  /  " + engine.banks().size() + " BANKS  /  " + engine.branches().size() + " BRANCHES");
+                + "  /  " + banks.size() + " BANKS  /  " + engine.branches().size() + " BRANCHES");
         nextEvent.setText(engine.hasEvents() ? "Next at " + time(engine.events().getFirst().time()) + " min  ·  " + m.pendingEvents() + " events" : "Event calendar empty");
         lastEvent.setText(engine.lastEvent());
-        bankCards.getChildren().setAll(engine.banks().stream().map(this::bankCard).toList());
-        bankFinanceCards.getChildren().setAll(engine.banks().stream().map(this::bankFinanceCard).toList());
-        branchCards.getChildren().setAll(engine.branches().stream().map(this::branchCard).toList());
+        bankCards.getChildren().setAll(banks.stream().map(BankCards::overview).toList());
+        bankFinanceCards.getChildren().setAll(banks.stream().map(BankCards::finances).toList());
+        branchCards.getChildren().setAll(engine.branches().stream().map(BankCards::branch).toList());
         refreshCustomers();
         accountTable.getItems().setAll(engine.accounts());
         loanTable.getItems().setAll(engine.loans());
@@ -538,21 +488,15 @@ public final class SimulationView extends BorderPane {
         try {
             Config c = new ScenarioStore().load(file.toPath());
             installEngine(c);
-            tellers.getValueFactory().setValue(c.tellersPerBank());
-            branchCount.getValueFactory().setValue(c.branchesPerBank());
-            population.getValueFactory().setValue(c.customers());
-            arrivalMean.setText(Double.toString(c.meanInterarrival())); serviceMean.setText(Double.toString(c.meanService()));
-            seed.setText(Long.toString(c.seed())); openingBalance.setText(c.openingBalance().toPlainString()); queueMode.setValue(c.queueMode());
-            loanRate.setText(c.annualLoanInterestRate().movePointRight(2).stripTrailingZeros().toPlainString());
-            tellerCost.setText(c.tellerCostPerHour().toPlainString());
+            scenarioForm.show(c);
             formMessage.setText("Loaded scenario. Ready to run from the beginning.");
         } catch (IOException | IllegalArgumentException ex) { fileError(ex); }
     }
     private void exportReport() {
         stop(); refresh();
-        File file = chooser("Export current run report", "ZIP report", "*.zip", "bank-report.zip").showSaveDialog(getScene().getWindow());
+        File file = chooser("Export simulation report", "CSV files in ZIP archive", "*.zip", "bank-simulation-report.zip").showSaveDialog(getScene().getWindow());
         if (file == null) return;
-        try { new ReportExporter().export(file.toPath(), engine); formMessage.setText("Report exported: summary, customers, audit, accounts, queue history and banks."); }
+        try { new ReportExporter().export(file.toPath(), engine); formMessage.setText("CSV report exported: summary, customers, audit, accounts, queue history and banks."); }
         catch (IOException ex) { fileError(ex); }
     }
     private static FileChooser chooser(String title, String description, String extension, String name) {
@@ -564,95 +508,6 @@ public final class SimulationView extends BorderPane {
     private void fileError(Exception ex) {
         Alert alert = new Alert(Alert.AlertType.ERROR, ex.getMessage(), ButtonType.OK);
         alert.initOwner(getScene().getWindow()); alert.setHeaderText("The file could not be processed"); alert.showAndWait();
-    }
-
-    private VBox bankCard(BankView bank) {
-        Label badge = label(bank.id(), "bank-badge");
-        badge.getStyleClass().add("bank-" + bank.id().toLowerCase(Locale.ROOT));
-        HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
-        title.setAlignment(Pos.CENTER_LEFT);
-        VBox details = detailList(
-                detailRow("Customers in system", bank.activeCustomers() + " · " + bank.transactionsProcessed() + " transactions processed"),
-                detailRow("Total assets", dollars(bank.totalAssets())),
-                detailRow("Equity", dollars(bank.equity())),
-                detailRow("Loans outstanding", dollars(bank.outstandingLoanPrincipal())),
-                detailRow("Profit / loss", dollars(bank.profitLoss())));
-        VBox card = new VBox(10, title,
-                label("Customer deposits  " + dollars(bank.customerDeposits()), "bank-balance"), details);
-        card.getStyleClass().add("bank-card");
-        card.setMinWidth(220);
-        card.setPrefWidth(300);
-        card.setMaxWidth(340);
-        return card;
-    }
-
-    private VBox bankFinanceCard(BankView bank) {
-        Label badge = label(bank.id(), "bank-badge");
-        badge.getStyleClass().add("bank-" + bank.id().toLowerCase(Locale.ROOT));
-        HBox title = new HBox(8, badge, label(bank.name(), "bank-name"));
-        title.setAlignment(Pos.CENTER_LEFT);
-        VBox details = detailList(
-                detailRow("Cash reserves", dollars(bank.cashReserves())),
-                detailRow("Funding shortfall", dollars(bank.fundingShortfall())),
-                detailRow("Loans issued", dollars(bank.loansIssued())),
-                detailRow("Principal outstanding", dollars(bank.outstandingLoanPrincipal())),
-                detailRow("Interest receivable", dollars(bank.accruedInterestReceivable())),
-                detailRow("Total assets", dollars(bank.totalAssets())),
-                detailRow("Total liabilities", dollars(bank.totalLiabilities())),
-                detailRow("Equity", dollars(bank.equity())),
-                detailRow("Interest revenue", dollars(bank.interestRevenue())),
-                detailRow("Teller costs", dollars(bank.tellerOperatingExpense())),
-                detailRow("Profit / loss", dollars(bank.profitLoss())));
-        VBox card = new VBox(10, title,
-                label("Customer deposits  " + dollars(bank.customerDeposits()), "bank-balance"), details);
-        card.getStyleClass().add("bank-card");
-        card.setMinWidth(260);
-        card.setPrefWidth(340);
-        card.setMaxWidth(390);
-        return card;
-    }
-
-    private VBox branchCard(BranchView branch) {
-        Label badge = label(branch.id(), "bank-badge");
-        badge.getStyleClass().add("bank-" + branch.bankId().toLowerCase(Locale.ROOT));
-        HBox title = new HBox(8, badge, label(branch.bankName(), "bank-name"));
-        title.setAlignment(Pos.CENTER_LEFT);
-        Label branchName = label(branch.name(), "muted");
-        FlowPane tellerRow = new FlowPane(6, 6);
-        for (int i = 0; i < branch.tellers().size(); i++) {
-            long id = branch.tellers().get(i);
-            Label teller = label("T" + (i + 1) + "  ·  " + (id < 0 ? "Idle" : customerLabel(id)), id < 0 ? "teller-idle" : "teller-busy");
-            tellerRow.getChildren().add(teller);
-        }
-        HBox queueTitle = new HBox(label("Customer queue", "metric-title"), grow(), label(branch.waitingCount() + " waiting", "muted"));
-        FlowPane queue = new FlowPane(5, 5);
-        queue.getStyleClass().add("queue-area");
-        queue.setPrefHeight(32);
-        if (branch.waiting().isEmpty()) queue.getChildren().add(label("Queue is clear", "queue-empty"));
-        else {
-            branch.waiting().stream().limit(6).forEach(id -> queue.getChildren().add(label(customerLabel(id), "customer-chip")));
-            if (branch.waiting().size() > 6) queue.getChildren().add(label("+" + (branch.waiting().size() - 6), "customer-chip"));
-        }
-        VBox details = detailList(
-                detailRow("Customers in system", branch.activeCustomers() + " · " + branch.transactionsProcessed() + " transactions processed"),
-                detailRow("Average waiting time", String.format(Locale.US, "%.2f min", branch.averageWait())),
-                detailRow("Average service time", String.format(Locale.US, "%.2f min", branch.averageServiceTime())),
-                detailRow("Cash inflows", dollars(branch.cashInflows())),
-                detailRow("Cash outflows", dollars(branch.cashOutflows())),
-                detailRow("Loans issued", dollars(branch.loansIssued())),
-                detailRow("Principal outstanding", dollars(branch.outstandingLoanPrincipal())),
-                detailRow("Interest income", dollars(branch.interestRevenue())),
-                detailRow("Teller operating costs", dollars(branch.tellerOperatingExpense())),
-                detailRow("Branch profit / loss", dollars(branch.profitLoss())));
-        ProgressBar load = new ProgressBar(branch.utilisation()); load.setMaxWidth(Double.MAX_VALUE);
-        Label loadLabel = label(String.format(Locale.US, "Utilisation %.0f%%  ·  Average queue %.2f  ·  Peak %d",
-                branch.utilisation() * 100, branch.averageQueue(), branch.peakQueue()), "muted");
-        VBox card = new VBox(9, title, branchName, details, tellerRow, queueTitle, queue, load, loadLabel);
-        card.getStyleClass().add("bank-card");
-        card.setMinWidth(220);
-        card.setPrefWidth(300);
-        card.setMaxWidth(340);
-        return card;
     }
 
     private static ScrollPane scrollPanel(VBox panel) {
@@ -687,27 +542,6 @@ public final class SimulationView extends BorderPane {
     }
     private static Label label(String text, String style) {
         Label label = new Label(text); label.getStyleClass().add(style); return label;
-    }
-    private static VBox detailList(Node... rows) {
-        VBox list = new VBox(0, rows);
-        list.getStyleClass().add("detail-list");
-        return list;
-    }
-    private static HBox detailRow(String title, String value) {
-        Label name = label(title, "detail-label");
-        name.setWrapText(true);
-        name.setMinWidth(0);
-        HBox.setHgrow(name, Priority.ALWAYS);
-        Label amount = label(value, "detail-value");
-        amount.setAlignment(Pos.CENTER_RIGHT);
-        amount.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
-        amount.setWrapText(true);
-        amount.setMaxWidth(185);
-        amount.setMinWidth(0);
-        HBox row = new HBox(10, name, amount);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.getStyleClass().add("detail-row");
-        return row;
     }
     private static Button button(String text, String id, String style) {
         Button button = new Button(text); button.setId(id); button.getStyleClass().add(style); return button;

@@ -1,7 +1,9 @@
 package com.banksim.domain.transaction;
 
 import com.banksim.domain.model.AccountLedger;
+import com.banksim.domain.model.Branch;
 import com.banksim.domain.model.LoanLedger;
+import com.banksim.domain.model.ReserveAccount;
 import java.math.BigDecimal;
 
 /** Repays interest first, then principal, from the borrower's deposit account. */
@@ -18,5 +20,11 @@ public final class LoanRepaymentTransaction extends BankTransaction {
         if (!ledger.withdraw(sourceId(), amount()))
             throw new IllegalStateException("Account balance changed during loan settlement.");
         return new Posting(true, repayment.message(), repayment.principal(), repayment.interest());
+    }
+
+    @Override
+    protected void recordAcceptedSettlement(ReserveAccount sourceBank, ReserveAccount destinationBank,
+                                            Branch branch, Receipt receipt) {
+        branch.recordPrincipalRepaid(receipt.principalSettled());
     }
 }

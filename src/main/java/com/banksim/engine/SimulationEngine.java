@@ -7,16 +7,17 @@ import com.banksim.domain.strategy.QueueMode;
 import com.banksim.domain.transaction.*;
 import com.banksim.event.SimulationEvent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Random;
+import java.util.Locale;
 
 /** Pure Java DES. No UI, wall-clock timers, threads, file storage, or login logic. */
 public final class SimulationEngine {
-    public static final int GENERATED_LOAN_SHARE_PERCENT = 10;
     public static final int GENERATED_LOAN_MIN_AMOUNT = 5_000;
     public static final int GENERATED_LOAN_MAX_AMOUNT = 10_000;
     public static final int GENERATED_LOAN_AMOUNT_STEP = 500;
@@ -30,39 +31,70 @@ public final class SimulationEngine {
     }
     public enum Status { SCHEDULED, QUEUED, IN_SERVICE, COMPLETED, REJECTED }
 
+    /** Percentages for the four operations created by the workload generator. */
+    public record OperationMix(int deposits, int withdrawals, int transfers, int loans) {
+        public OperationMix {
+            if (deposits < 0 || withdrawals < 0 || transfers < 0 || loans < 0
+                    || (long) deposits + withdrawals + transfers + loans != 100)
+                throw new IllegalArgumentException("Generated transaction percentages must be non-negative and total 100.");
+        }
+        public static OperationMix defaults() { return new OperationMix(30, 30, 30, 10); }
+        public Operation choose(int draw) {
+            if (draw < 0 || draw >= 100) throw new IllegalArgumentException("Percentage draw must be 0–99.");
+            if (draw < loans) return Operation.LOAN_ISSUANCE;
+            if (draw < loans + deposits) return Operation.DEPOSIT;
+            if (draw < loans + deposits + withdrawals) return Operation.WITHDRAWAL;
+            return Operation.TRANSFER;
+        }
+    }
+
     public record Config(int tellersPerBank, double meanInterarrival, double meanService,
                          int customers, long seed, BigDecimal openingBalance, QueueMode queueMode,
                          int branchesPerBank, BigDecimal annualLoanInterestRate,
-                         BigDecimal tellerCostPerHour) {
+                         BigDecimal tellerCostPerHour, int bankCount, int accountsPerBank,
+                         List<String> bankNames, OperationMix operationMix) {
         private static final BigDecimal DEFAULT_ANNUAL_RATE = new BigDecimal("0.05");
         private static final BigDecimal DEFAULT_TELLER_COST = new BigDecimal("25.00");
-        public Config(int tellersPerBank, double meanInterarrival, double meanService,
-                      int customers, long seed, BigDecimal openingBalance) {
-            this(tellersPerBank, meanInterarrival, meanService, customers, seed, openingBalance,
-                    QueueMode.FIFO, 2, DEFAULT_ANNUAL_RATE, DEFAULT_TELLER_COST);
-        }
-        public Config(int tellersPerBank, double meanInterarrival, double meanService,
-                      int customers, long seed, BigDecimal openingBalance, QueueMode queueMode) {
-            this(tellersPerBank, meanInterarrival, meanService, customers, seed, openingBalance,
-                    queueMode, 2, DEFAULT_ANNUAL_RATE, DEFAULT_TELLER_COST);
-        }
+        private static final List<String> DEFAULT_BANK_NAMES = List.of(
+                "Atlas Bank", "Harbor Bank", "Summit Bank", "Crest Bank");
         public Config(int tellersPerBank, double meanInterarrival, double meanService,
                       int customers, long seed, BigDecimal openingBalance, QueueMode queueMode,
-                      int branchesPerBank) {
+                      int branchesPerBank, BigDecimal annualLoanInterestRate,
+                      BigDecimal tellerCostPerHour, int bankCount, int accountsPerBank) {
             this(tellersPerBank, meanInterarrival, meanService, customers, seed, openingBalance,
-                    queueMode, branchesPerBank, DEFAULT_ANNUAL_RATE, DEFAULT_TELLER_COST);
+                    queueMode, branchesPerBank, annualLoanInterestRate, tellerCostPerHour,
+                    bankCount, accountsPerBank, DEFAULT_BANK_NAMES, OperationMix.defaults());
         }
         public Config {
             if (tellersPerBank < 1 || tellersPerBank > 4)
                 throw new IllegalArgumentException("Choose 1–4 tellers per branch.");
             if (branchesPerBank < 1 || branchesPerBank > 4)
                 throw new IllegalArgumentException("Choose 1–4 branches per bank.");
+            if (bankCount < 2 || bankCount > 8)
+                throw new IllegalArgumentException("Choose 2–8 banks.");
+            if (accountsPerBank < 1 || accountsPerBank > 50)
+                throw new IllegalArgumentException("Choose 1–50 accounts per bank.");
             positiveTime(meanInterarrival, "Mean arrival gap");
             positiveTime(meanService, "Mean service time");
             if (customers < 0 || customers > 500)
                 throw new IllegalArgumentException("Choose 0–500 customers.");
             openingBalance = Money.nonNegative(openingBalance);
             if (queueMode == null) throw new IllegalArgumentException("Choose a queue policy.");
+            if (operationMix == null) throw new IllegalArgumentException("Choose a generated transaction mix.");
+            if (bankNames == null || bankNames.size() > 8)
+                throw new IllegalArgumentException("Provide at most eight bank names.");
+            if (bankNames.stream().anyMatch(Objects::isNull))
+                throw new IllegalArgumentException("Bank names cannot be null.");
+            bankNames = List.copyOf(bankNames);
+            HashSet<String> uniqueNames = new HashSet<>();
+            for (String name : bankNames) {
+                if (name.isBlank() || name.contains(",") || !uniqueNames.add(name.toLowerCase(Locale.ROOT)))
+                    throw new IllegalArgumentException("Bank names must be distinct, non-blank and contain no commas.");
+            }
+            for (int i = bankNames.size(); i < bankCount; i++) {
+                if (!uniqueNames.add(("Bank " + (i + 1)).toLowerCase(Locale.ROOT)))
+                    throw new IllegalArgumentException("Generated bank names must not duplicate custom names.");
+            }
             if (annualLoanInterestRate == null || annualLoanInterestRate.signum() < 0
                     || annualLoanInterestRate.compareTo(BigDecimal.ONE) > 0)
                 throw new IllegalArgumentException("Annual loan interest rate must be between 0% and 100%.");
@@ -71,8 +103,63 @@ public final class SimulationEngine {
             tellerCostPerHour = Money.nonNegative(tellerCostPerHour);
         }
         public static Config defaults() {
-            return new Config(1, 1.8, 8.0, 36, 42, new BigDecimal("1000.00"), QueueMode.FIFO,
-                    2, DEFAULT_ANNUAL_RATE, DEFAULT_TELLER_COST);
+            return builder().build();
+        }
+        public static Builder builder() { return new Builder(); }
+        public Builder toBuilder() { return new Builder(this); }
+        public String bankName(int index) {
+            return index < bankNames.size() ? bankNames.get(index) : "Bank " + (index + 1);
+        }
+
+        /** Names each optional setting while the record remains immutable and validated. */
+        public static final class Builder {
+            private int tellersPerBank = 1, customers = 36, branchesPerBank = 2, bankCount = 3, accountsPerBank = 2;
+            private double meanInterarrival = 1.8, meanService = 8.0;
+            private long seed = 42;
+            private BigDecimal openingBalance = new BigDecimal("1000.00");
+            private QueueMode queueMode = QueueMode.FIFO;
+            private BigDecimal annualLoanInterestRate = DEFAULT_ANNUAL_RATE;
+            private BigDecimal tellerCostPerHour = DEFAULT_TELLER_COST;
+            private List<String> bankNames = DEFAULT_BANK_NAMES;
+            private OperationMix operationMix = OperationMix.defaults();
+
+            private Builder() {}
+            private Builder(Config config) {
+                tellersPerBank = config.tellersPerBank;
+                meanInterarrival = config.meanInterarrival;
+                meanService = config.meanService;
+                customers = config.customers;
+                seed = config.seed;
+                openingBalance = config.openingBalance;
+                queueMode = config.queueMode;
+                branchesPerBank = config.branchesPerBank;
+                annualLoanInterestRate = config.annualLoanInterestRate;
+                tellerCostPerHour = config.tellerCostPerHour;
+                bankCount = config.bankCount;
+                accountsPerBank = config.accountsPerBank;
+                bankNames = config.bankNames;
+                operationMix = config.operationMix;
+            }
+            public Builder tellersPerBank(int value) { tellersPerBank = value; return this; }
+            public Builder meanInterarrival(double value) { meanInterarrival = value; return this; }
+            public Builder meanService(double value) { meanService = value; return this; }
+            public Builder customers(int value) { customers = value; return this; }
+            public Builder seed(long value) { seed = value; return this; }
+            public Builder openingBalance(BigDecimal value) { openingBalance = value; return this; }
+            public Builder queueMode(QueueMode value) { queueMode = value; return this; }
+            public Builder branchesPerBank(int value) { branchesPerBank = value; return this; }
+            public Builder annualLoanInterestRate(BigDecimal value) { annualLoanInterestRate = value; return this; }
+            public Builder tellerCostPerHour(BigDecimal value) { tellerCostPerHour = value; return this; }
+            public Builder bankCount(int value) { bankCount = value; return this; }
+            public Builder accountsPerBank(int value) { accountsPerBank = value; return this; }
+            public Builder bankNames(List<String> value) { bankNames = value; return this; }
+            public Builder operationMix(OperationMix value) { operationMix = value; return this; }
+
+            public Config build() {
+                return new Config(tellersPerBank, meanInterarrival, meanService, customers, seed,
+                        openingBalance, queueMode, branchesPerBank, annualLoanInterestRate,
+                        tellerCostPerHour, bankCount, accountsPerBank, bankNames, operationMix);
+            }
         }
     }
 
@@ -148,7 +235,6 @@ public final class SimulationEngine {
     private final Random random;
     private final Map<String, Bank> banks = new LinkedHashMap<>();
     private final Map<String, Branch> branches = new LinkedHashMap<>();
-    private final Map<String, Integer> nextBranchIndex = new LinkedHashMap<>();
     private final AccountLedger ledger;
     private final LoanLedger loanLedger = new LoanLedger();
     private final Map<Long, Customer> customers = new LinkedHashMap<>();
@@ -157,10 +243,10 @@ public final class SimulationEngine {
     private final List<AuditEntry> audit = new ArrayList<>();
     private long nextCustomer = 1, nextSequence;
     private boolean generated;
+    private int generatedLoanRequests;
     private int peakQueue;
     private double clock, queueArea, busyArea, totalWait;
     private int arrived, started, served, completed, rejected;
-    private BigDecimal deposited = new BigDecimal("0.00"), withdrawn = new BigDecimal("0.00");
     private String lastEvent = "Ready. Step to the first customer arrival.";
 
     /** Creates an empty event calendar. Population generation is explicit. */
@@ -168,9 +254,17 @@ public final class SimulationEngine {
         this.config = Objects.requireNonNull(config);
         random = new Random(config.seed());
         List<Account> opening = new ArrayList<>();
-        addBank(opening, "ATL", "Atlas Bank", "Ava", "Noah");
-        addBank(opening, "HBR", "Harbor Bank", "Maya", "Leo");
-        addBank(opening, "SMT", "Summit Bank", "Zoe", "Omar");
+        String[][] bankSeeds = {
+                {"ATL", "Ava", "Noah"},
+                {"HBR", "Maya", "Leo"},
+                {"SMT", "Zoe", "Omar"},
+                {"CRS", "Iris", "Eli"}
+        };
+        for (int i = 0; i < config.bankCount(); i++) {
+            String[] seed = i < bankSeeds.length ? bankSeeds[i]
+                    : new String[]{String.format(Locale.ROOT, "B%02d", i + 1), "Customer 1", "Customer 2"};
+            addBank(opening, seed[0], config.bankName(i), seed[1], seed[2]);
+        }
         ledger = new AccountLedger(opening);
         history.add(new HistoryPoint(0, 0, 0));
     }
@@ -184,12 +278,14 @@ public final class SimulationEngine {
                     config.queueMode().createPolicy()));
         }
         Bank bank = new Bank(id, name, bankBranches);
-        bank.setOpeningCashReserve(config.openingBalance().multiply(BigDecimal.valueOf(2)));
+        bank.setOpeningCashReserve(config.openingBalance().multiply(BigDecimal.valueOf(config.accountsPerBank())));
         banks.put(id, bank);
         bank.branches().forEach(branch -> branches.put(branch.id(), branch));
-        nextBranchIndex.put(id, 0);
-        opening.add(new Account(id + "-01", id, first, config.openingBalance()));
-        opening.add(new Account(id + "-02", id, second, config.openingBalance()));
+        for (int i = 1; i <= config.accountsPerBank(); i++) {
+            String owner = i == 1 ? first : i == 2 ? second : name + " customer " + i;
+            opening.add(new Account(id + "-" + String.format(Locale.ROOT, "%02d", i), id,
+                    owner, config.openingBalance()));
+        }
     }
 
     /** Exponential gaps form a Poisson arrival process; service durations are exponential too. */
@@ -201,14 +297,7 @@ public final class SimulationEngine {
         for (int i = 0; i < config.customers(); i++) {
             at += exponential(config.meanInterarrival());
             Account source = choices.get(random.nextInt(choices.size()));
-            int operationDraw = random.nextInt(100);
-            Operation op = operationDraw < GENERATED_LOAN_SHARE_PERCENT
-                    ? Operation.LOAN_ISSUANCE
-                    : switch ((operationDraw - GENERATED_LOAN_SHARE_PERCENT) % 3) {
-                        case 0 -> Operation.DEPOSIT;
-                        case 1 -> Operation.WITHDRAWAL;
-                        default -> Operation.TRANSFER;
-                    };
+            Operation op = config.operationMix().choose(random.nextInt(100));
             String destination = null;
             if (op == Operation.TRANSFER) {
                 List<Account> otherBanks = choices.stream().filter(a -> !a.bankId().equals(source.bankId())).toList();
@@ -221,9 +310,10 @@ public final class SimulationEngine {
                             .setScale(2)
                     : BigDecimal.valueOf(25 + random.nextInt(38) * 25L).setScale(2);
             Bank bank = banks.get(source.bankId());
-            String branchId = nextBranchId(bank);
+            String branchId = bank.nextBranch().id();
             scheduleOnBranch(op, source.id(), destination, amount, at, exponential(config.meanService()),
                     (i + 1) % 5 == 0 ? CustomerPriority.PRIORITY : CustomerPriority.STANDARD, branchId);
+            if (op == Operation.LOAN_ISSUANCE) generatedLoanRequests++;
         }
     }
 
@@ -243,6 +333,7 @@ public final class SimulationEngine {
         if (priority == null) throw new IllegalArgumentException("Choose a customer priority.");
         // Validate before consuming randomness, so rejected inputs do not change the scenario.
         validate(op, source, destination, amount, arrival, 1);
+        requireBranchForSource(source, branchId);
         return schedule(op, source, destination, amount, arrival, exponential(config.meanService()), priority, branchId);
     }
 
@@ -266,16 +357,21 @@ public final class SimulationEngine {
 
     private long scheduleOnBranch(Operation op, String source, String destination, BigDecimal amount,
                                   double arrival, double serviceTime, CustomerPriority priority, String branchId) {
-        long id = nextCustomer++;
         String bankId = ledger.account(source).bankId();
-        Branch branch = branches.get(branchId);
-        if (branch == null || !branch.bankId().equals(bankId))
-            throw new IllegalArgumentException("Choose a branch belonging to the source account's bank.");
+        requireBranchForSource(source, branchId);
+        long id = nextCustomer++;
         Customer c = new Customer(id, bankId, branchId, op, source, op == Operation.TRANSFER ? destination : null,
                 Money.positive(amount), arrival, serviceTime, priority);
         customers.put(id, c);
         calendar.add(new SimulationEvent(arrival, SimulationEvent.Kind.ARRIVAL, nextSequence++, id, branchId, -1));
         return id;
+    }
+
+    private void requireBranchForSource(String source, String branchId) {
+        String bankId = ledger.account(source).bankId();
+        Branch branch = branches.get(branchId);
+        if (branch == null || !branch.bankId().equals(bankId))
+            throw new IllegalArgumentException("Choose a branch belonging to the source account's bank.");
     }
 
     private void validate(Operation op, String source, String destination, BigDecimal amount,
@@ -350,33 +446,17 @@ public final class SimulationEngine {
 
     /** Dynamic dispatch selects the operation; the engine only records the outcome. */
     private void settle(Customer c) {
-        BankTransaction.Receipt receipt = c.transaction.execute(ledger, loanLedger, c.branchId, clock);
+        Branch branch = branches.get(c.branchId);
+        ReserveAccount sourceBank = banks.get(c.bankId);
+        ReserveAccount destinationBank = c.destinationId == null ? null
+                : banks.get(ledger.account(c.destinationId).bankId());
+        BankTransaction.Receipt receipt = c.transaction.execute(ledger, loanLedger, clock,
+                new BankTransaction.BankEffects(sourceBank, destinationBank, branch));
         audit.add(new AuditEntry(c.id, clock, c.operation, c.sourceId, c.destinationId, c.amount, receipt));
         c.result = receipt.message();
         c.status = receipt.accepted() ? Status.COMPLETED : Status.REJECTED;
-        if (receipt.accepted()) {
-            completed++;
-            Branch branch = branches.get(c.branchId);
-            if (c.operation == Operation.DEPOSIT) {
-                deposited = deposited.add(c.amount);
-                branch.recordCashInflow(c.amount);
-                banks.get(c.bankId).recordCashDeposit(c.amount);
-            }
-            if (c.operation == Operation.WITHDRAWAL) {
-                withdrawn = withdrawn.add(c.amount);
-                branch.recordCashOutflow(c.amount);
-                banks.get(c.bankId).recordCashWithdrawal(c.amount);
-            }
-            if (c.operation == Operation.TRANSFER) {
-                Bank sourceBank = banks.get(ledger.account(c.sourceId).bankId());
-                Bank destinationBank = banks.get(ledger.account(c.destinationId).bankId());
-                sourceBank.recordTransferOut(c.amount);
-                destinationBank.recordTransferIn(c.amount);
-            }
-            if (c.operation == Operation.LOAN_ISSUANCE) branch.recordLoanIssued(c.amount);
-            if (c.operation == Operation.LOAN_REPAYMENT)
-                branch.recordPrincipalRepaid(receipt.principalSettled());
-        } else rejected++;
+        if (receipt.accepted()) completed++;
+        else rejected++;
         branches.get(c.branchId).recordCompletedService(c.serviceTime);
     }
 
@@ -396,17 +476,14 @@ public final class SimulationEngine {
         do { u = random.nextDouble(); } while (u == 0);
         return -mean * Math.log(u);
     }
-    private String nextBranchId(Bank bank) {
-        int index = nextBranchIndex.get(bank.id());
-        nextBranchIndex.put(bank.id(), (index + 1) % bank.branches().size());
-        return bank.branches().get(index).id();
-    }
     private int waitingCount() { return branches.values().stream().mapToInt(Branch::waitingCount).sum(); }
     private int busyCount() { return branches.values().stream().mapToInt(Branch::busyCount).sum(); }
     public double time() { return clock; }
     public boolean hasEvents() { return !calendar.isEmpty(); }
+    public boolean generated() { return generated; }
     public String lastEvent() { return lastEvent; }
     public Config config() { return config; }
+    public int generatedLoanRequests() { return generatedLoanRequests; }
     public List<Account> accounts() { return ledger.accounts(); }
     public List<LoanLedger.LoanView> loans() { return loanLedger.loans(); }
     public List<AuditEntry> audit() { return List.copyOf(audit); }
@@ -419,8 +496,9 @@ public final class SimulationEngine {
                 .map(this::branchView).toList();
     }
     public List<BankView> banks() {
+        List<Account> accountSnapshot = accounts();
         return banks.values().stream().map(bank -> {
-            BigDecimal deposits = accounts().stream().filter(account -> account.bankId().equals(bank.id()))
+            BigDecimal deposits = accountSnapshot.stream().filter(account -> account.bankId().equals(bank.id()))
                     .map(Account::balance).reduce(Money.ZERO, BigDecimal::add);
             BigDecimal principal = loanLedger.principalForBank(bank.id());
             BigDecimal interestReceivable = loanLedger.interestForBank(bank.id());
@@ -456,7 +534,9 @@ public final class SimulationEngine {
         return new Metrics(clock, arrived, served, completed, rejected, waitingCount(), busyCount(), calendar.size(),
                 started == 0 ? 0 : totalWait / started, clock == 0 ? 0 : queueArea / clock,
                 clock == 0 ? 0 : busyArea / (clock * branches.size() * config.tellersPerBank()), ledger.total(),
-                deposited, withdrawn, p95, serviceLevel, systemTime, clock == 0 ? 0 : served * 60.0 / clock, peakQueue);
+                branches.values().stream().map(Branch::cashInflows).reduce(Money.ZERO, BigDecimal::add),
+                branches.values().stream().map(Branch::cashOutflows).reduce(Money.ZERO, BigDecimal::add),
+                p95, serviceLevel, systemTime, clock == 0 ? 0 : served * 60.0 / clock, peakQueue);
     }
 
     private static void positiveTime(double value, String label) {

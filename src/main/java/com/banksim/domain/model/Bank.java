@@ -7,11 +7,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /** A bank owns branches and aggregates their operational and cash-flow measures. */
-public final class Bank {
+public final class Bank implements BranchNetwork, ReserveAccount {
     private final String id;
     private final String name;
     private final List<Branch> branches;
     private int peakQueue;
+    private int nextBranchIndex;
     private BigDecimal cashReserve = Money.ZERO;
     private boolean openingReservesSet;
 
@@ -37,6 +38,12 @@ public final class Bank {
     public String name() { return name; }
     public List<Branch> branches() { return branches; }
     public Branch mainBranch() { return branches.getFirst(); }
+    /** Rotate generated visits across this bank's branches. */
+    public Branch nextBranch() {
+        Branch branch = branches.get(nextBranchIndex);
+        nextBranchIndex = (nextBranchIndex + 1) % branches.size();
+        return branch;
+    }
 
     /** Opening reserves back opening customer deposits. A negative balance represents short-term funding. */
     public void setOpeningCashReserve(BigDecimal amount) {
@@ -47,8 +54,14 @@ public final class Bank {
 
     public void recordCashDeposit(BigDecimal amount) { cashReserve = cashReserve.add(Money.nonNegative(amount)); }
     public void recordCashWithdrawal(BigDecimal amount) { cashReserve = cashReserve.subtract(Money.nonNegative(amount)); }
-    public void recordTransferOut(BigDecimal amount) { recordCashWithdrawal(amount); }
-    public void recordTransferIn(BigDecimal amount) { recordCashDeposit(amount); }
+    /** A settled inter-bank transfer moves reserves directly between the two banks. */
+    public void transferReservesTo(ReserveAccount destination, BigDecimal amount) {
+        if (destination == null || destination == this || id.equals(destination.id()))
+            throw new IllegalArgumentException("Choose a different destination bank.");
+        amount = Money.positive(amount);
+        recordCashWithdrawal(amount);
+        destination.recordCashDeposit(amount);
+    }
     public BigDecimal cashReserve() { return cashReserve.max(Money.ZERO); }
     public BigDecimal fundingShortfall() { return cashReserve.negate().max(Money.ZERO); }
 

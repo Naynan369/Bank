@@ -8,7 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SimulationEngineTest {
     private SimulationEngine engine(int tellers) {
-        return new SimulationEngine(new Config(tellers, 2, 5, 0, 42, new BigDecimal("1000")));
+        return new SimulationEngine(Config.defaults().toBuilder()
+                .tellersPerBank(tellers).meanInterarrival(2).meanService(5).customers(0).build());
     }
     private BigDecimal amount(String value) { return new BigDecimal(value); }
     private BigDecimal balance(SimulationEngine e, String id) {
@@ -34,7 +35,7 @@ class SimulationEngineTest {
         assertEquals(List.of(7.0, 9.0, 10.0), e.customers().stream().map(CustomerView::finished).toList());
         assertEquals(10.0 / 3, e.metrics().averageWait(), 1e-9);
         assertEquals(1.0, e.metrics().averageQueue(), 1e-9);
-        assertEquals(8.0 / 30, e.metrics().utilisation(), 1e-9);
+        assertEquals(8.0 / 60, e.metrics().utilisation(), 1e-9);
         assertEquals(0, e.metrics().waiting());
     }
 
@@ -78,6 +79,8 @@ class SimulationEngineTest {
         assertEquals(amount("1000.00"), balance(e, "ATL-01"));
         assertEquals(amount("1100.25"), balance(e, "HBR-01"));
         assertEquals(amount("6100.25"), e.metrics().totalBalance());
+        assertEquals(amount("2000.00"), e.banks().get(0).cashReserves());
+        assertEquals(amount("2100.25"), e.banks().get(1).cashReserves());
     }
 
     @Test void parallelWithdrawalsCannotOverdrawAnAccount() {
@@ -104,7 +107,14 @@ class SimulationEngineTest {
             previous = a.time();
             assertEquals(a.customers(), b.customers());
             assertEquals(a.accounts(), b.accounts());
-            assertEquals(amount("6000.00").add(a.metrics().deposited()).subtract(a.metrics().withdrawn()), a.metrics().totalBalance());
+            BigDecimal issued = a.audit().stream()
+                    .filter(entry -> entry.receipt().accepted() && entry.operation() == Operation.LOAN_ISSUANCE)
+                    .map(AuditEntry::amount).reduce(amount("0.00"), BigDecimal::add);
+            BigDecimal repaid = a.audit().stream()
+                    .filter(entry -> entry.receipt().accepted() && entry.operation() == Operation.LOAN_REPAYMENT)
+                    .map(AuditEntry::amount).reduce(amount("0.00"), BigDecimal::add);
+            assertEquals(amount("6000.00").add(a.metrics().deposited()).subtract(a.metrics().withdrawn())
+                    .add(issued).subtract(repaid), a.metrics().totalBalance());
             assertTrue(a.accounts().stream().allMatch(account -> account.balance().signum() >= 0));
             events++;
         }
@@ -132,7 +142,9 @@ class SimulationEngineTest {
     }
 
     @Test void emptyRunAndZeroOpeningBalancesAreSupported() {
-        SimulationEngine e = new SimulationEngine(new Config(1, 2, 3, 0, 4, BigDecimal.ZERO));
+        SimulationEngine e = new SimulationEngine(Config.defaults().toBuilder()
+                .meanInterarrival(2).meanService(3).customers(0).seed(4)
+                .openingBalance(BigDecimal.ZERO).build());
         e.generateCustomers();
         assertFalse(e.hasEvents());
         assertEquals(0, e.metrics().averageWait());
@@ -140,5 +152,46 @@ class SimulationEngineTest {
         e.schedule(Operation.WITHDRAWAL, "ATL-01", null, amount("1"), 0, 1);
         drain(e);
         assertEquals(1, e.metrics().rejected());
+    }
+
+    @Test void bankAndAccountCountsCanBeConfigured() {
+        var config = new Config(1, 2, 5, 18, 42, amount("1000.00"),
+                com.banksim.domain.strategy.QueueMode.FIFO, 2, amount("0.05"), amount("25.00"), 4, 3);
+        var e = new SimulationEngine(config);
+        assertEquals(4, e.banks().size());
+        assertEquals(12, e.accounts().size());
+        assertTrue(e.banks().stream().allMatch(bank -> bank.cashReserves().compareTo(amount("3000.00")) == 0));
+        e.generateCustomers();
+        e.runToCompletion();
+        assertEquals(18, e.metrics().served());
+    }
+
+    @Test void configCopyChangesOnlySelectedSettingsAndStillValidates() {
+        Config base = Config.defaults();
+        Config changed = base.toBuilder().tellersPerBank(3).seed(99).build();
+        assertEquals(1, base.tellersPerBank());
+        assertEquals(42, base.seed());
+        assertEquals(3, changed.tellersPerBank());
+        assertEquals(99, changed.seed());
+        assertEquals(base.openingBalance(), changed.openingBalance());
+        assertThrows(IllegalArgumentException.class, () -> base.toBuilder().bankCount(9).build());
+    }
+
+    @Test void namedBanksAndCustomWorkloadMixDriveTheGeneratedRun() {
+        var names = List.of("North", "South", "East", "West", "River", "Hill");
+        var config = Config.defaults().toBuilder().bankCount(6).bankNames(names)
+                .operationMix(new OperationMix(100, 0, 0, 0)).customers(24).build();
+        var engine = new SimulationEngine(config);
+        assertEquals(names, engine.banks().stream().map(BankView::name).toList());
+        assertEquals("B05-01", engine.accounts().get(8).id());
+        engine.generateCustomers();
+        assertTrue(engine.customers().stream().allMatch(visit -> visit.operation() == Operation.DEPOSIT));
+        engine.runToCompletion();
+        assertEquals(0, engine.metrics().rejected());
+        assertEquals(24, engine.metrics().completed());
+        assertThrows(IllegalArgumentException.class, () -> config.toBuilder()
+                .operationMix(new OperationMix(10, 10, 10, 10)).build());
+        assertThrows(IllegalArgumentException.class, () -> config.toBuilder()
+                .bankNames(List.of("North", "north")).build());
     }
 }

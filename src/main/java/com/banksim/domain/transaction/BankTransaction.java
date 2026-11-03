@@ -1,9 +1,13 @@
 package com.banksim.domain.transaction;
 
 import com.banksim.domain.model.AccountLedger;
+import com.banksim.domain.model.Bank;
+import com.banksim.domain.model.Branch;
 import com.banksim.domain.model.LoanLedger;
 import com.banksim.domain.model.Money;
+import com.banksim.domain.model.ReserveAccount;
 import java.math.BigDecimal;
+import java.util.Objects;
 
 /** Template method: shared audit capture surrounds a polymorphic monetary operation. */
 public abstract sealed class BankTransaction permits DepositTransaction, WithdrawalTransaction, TransferTransaction,
@@ -32,18 +36,43 @@ public abstract sealed class BankTransaction permits DepositTransaction, Withdra
             return new Posting(accepted, accepted ? "Settled successfully" : "Insufficient funds", Money.ZERO, Money.ZERO);
         }
     }
-
-    public final Receipt execute(AccountLedger ledger) {
-        return execute(ledger, null, null, 0);
+    public record BankEffects(ReserveAccount sourceBank, ReserveAccount destinationBank, Branch branch) {
+        public BankEffects {
+            Objects.requireNonNull(sourceBank);
+            Objects.requireNonNull(branch);
+        }
     }
 
-    public final Receipt execute(AccountLedger ledger, LoanLedger loans, String branchId, double time) {
+    public final Receipt execute(AccountLedger ledger, LoanLedger loans, double time, BankEffects effects) {
+        Objects.requireNonNull(ledger);
+        Objects.requireNonNull(effects);
+        if (!Double.isFinite(time) || time < 0)
+            throw new IllegalArgumentException("Settlement time must be finite and nonnegative.");
+        String sourceBankId = ledger.account(sourceId).bankId();
+        if (!sourceBankId.equals(effects.sourceBank().id())
+                || !sourceBankId.equals(effects.branch().bankId())
+                || !((Bank) effects.sourceBank()).branches().contains(effects.branch()))
+            throw new IllegalArgumentException("The branch and reserve account must belong to the source bank.");
+        if (destinationId == null) {
+            if (effects.destinationBank() != null)
+                throw new IllegalArgumentException("This transaction has no destination bank.");
+        } else {
+            String destinationBankId = ledger.account(destinationId).bankId();
+            if (sourceBankId.equals(destinationBankId) || effects.destinationBank() == null
+                    || !destinationBankId.equals(effects.destinationBank().id()))
+                throw new IllegalArgumentException("The destination reserve account must belong to another bank.");
+        }
         BigDecimal before = ledger.account(sourceId).balance();
         BigDecimal destinationBefore = destinationId == null ? null : ledger.account(destinationId).balance();
-        Posting posting = post(ledger, loans, branchId, time);
-        return new Receipt(posting.accepted(), posting.message(), before, ledger.account(sourceId).balance(),
+        Posting posting = post(ledger, loans, effects.branch().id(), time);
+        Receipt receipt = new Receipt(posting.accepted(), posting.message(), before, ledger.account(sourceId).balance(),
                 destinationBefore, destinationId == null ? null : ledger.account(destinationId).balance(),
                 posting.principal(), posting.interest());
+        if (receipt.accepted())
+            recordAcceptedSettlement(effects.sourceBank(), effects.destinationBank(), effects.branch(), receipt);
+        return receipt;
     }
     protected abstract Posting post(AccountLedger ledger, LoanLedger loans, String branchId, double time);
+    protected abstract void recordAcceptedSettlement(ReserveAccount sourceBank, ReserveAccount destinationBank,
+                                                     Branch branch, Receipt receipt);
 }

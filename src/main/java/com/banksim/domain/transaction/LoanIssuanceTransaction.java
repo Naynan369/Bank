@@ -1,7 +1,9 @@
 package com.banksim.domain.transaction;
 
 import com.banksim.domain.model.AccountLedger;
+import com.banksim.domain.model.Branch;
 import com.banksim.domain.model.LoanLedger;
+import com.banksim.domain.model.ReserveAccount;
 import java.math.BigDecimal;
 
 /** Creates a simple-interest loan and credits its principal to the borrower's deposit account. */
@@ -17,5 +19,11 @@ public final class LoanIssuanceTransaction extends BankTransaction {
         loans.issue(sourceId(), bankId, branchId, amount());
         ledger.deposit(sourceId(), amount());
         return new Posting(true, "Loan issued", BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    @Override
+    protected void recordAcceptedSettlement(ReserveAccount sourceBank, ReserveAccount destinationBank,
+                                            Branch branch, Receipt receipt) {
+        branch.recordLoanIssued(amount());
     }
 }
